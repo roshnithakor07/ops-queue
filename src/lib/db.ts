@@ -22,37 +22,40 @@ const SCHEMA = `
   );
 `;
 
-function seedIfEmpty(db: Database.Database) {
-  const insertAgent = db.prepare(
-    "INSERT INTO agents (id, name, skills, capacity_points) VALUES (?, ?, ?, ?)",
-  );
-  const insertRequest = db.prepare(
-    `INSERT INTO requests (id, title, priority, created_at, skill, effort_points)
+function seedIfEmpty(db: Database.Database): void {
+    const row = db.prepare<[], { count: number }>("SELECT COUNT(*) AS count FROM agents").get();
+    if (row && row.count > 0) return;
+
+    const insertAgent = db.prepare(
+        "INSERT INTO agents (id, name, skills, capacity_points) VALUES (?, ?, ?, ?)",
+    );
+    const insertRequest = db.prepare(
+        `INSERT INTO requests (id, title, priority, created_at, skill, effort_points)
      VALUES (@id, @title, @priority, @createdAt, @skill, @effortPoints)`,
-  );
+    );
 
-  db.transaction(() => {
-    const row = db.prepare("SELECT COUNT(*) AS count FROM agents").get() as { count: number };
-    if (row.count > 0) return;
+    db.transaction(() => {
+        const row = db.prepare("SELECT COUNT(*) AS count FROM agents").get() as { count: number };
+        if (row.count > 0) return;
 
-    for (const a of seed.agents) {
-      insertAgent.run(a.id, a.name, JSON.stringify(a.skills), a.capacityPoints);
-    }
-    for (const r of seed.requests) insertRequest.run(r);
-  }).immediate();
+        for (const a of seed.agents) {
+            insertAgent.run(a.id, a.name, JSON.stringify(a.skills), a.capacityPoints);
+        }
+        for (const r of seed.requests) insertRequest.run(r);
+    }).immediate();
 }
 
 export function createDb(path: string): Database.Database {
-  const db = new Database(path);
-  db.pragma("foreign_keys = ON");
-  db.exec(SCHEMA);
-  seedIfEmpty(db);
-  return db;
+    const db = new Database(path);
+    db.pragma("foreign_keys = ON");
+    db.exec(SCHEMA);
+    seedIfEmpty(db);
+    return db;
 }
 
 let instance: Database.Database | undefined;
 
 export function getDb(): Database.Database {
-  instance ??= createDb(process.env.DB_PATH ?? "data/ops-queue.db");
-  return instance;
+    instance ??= createDb(process.env.DB_PATH ?? "data/ops-queue.db");
+    return instance;
 }

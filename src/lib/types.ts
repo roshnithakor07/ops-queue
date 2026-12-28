@@ -20,3 +20,12 @@ export type QueueRequest = {
   assignedAgentId: string | null;
   unassignedReason: UnassignedReason | null;
 };
+
+export type Decision =
+  | { requestId: string; assignedAgentId: string; unassignedReason: null }
+  | { requestId: string; assignedAgentId: null; unassignedReason: UnassignedReason };
+
+export type RunSummary = {
+  assignedCount: number;
+  unassigned: { id: string; reason: UnassignedReason }[];
+};

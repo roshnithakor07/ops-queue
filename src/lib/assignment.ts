@@ -1,12 +1,8 @@
-import type { Agent, QueueRequest, UnassignedReason } from "./types";
+import type { Agent, Decision, QueueRequest } from "./types";
 
-export type Decision =
-  | { requestId: string; assignedAgentId: string; unassignedReason: null }
-  | { requestId: string; assignedAgentId: null; unassignedReason: UnassignedReason };
+const compareText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
-const compareText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
-
-function compareRequests(a: QueueRequest, b: QueueRequest) {
+function compareRequests(a: QueueRequest, b: QueueRequest): number {
   return (
     a.priority - b.priority ||
     Date.parse(a.createdAt) - Date.parse(b.createdAt) ||

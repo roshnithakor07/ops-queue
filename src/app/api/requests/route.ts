@@ -3,6 +3,6 @@ import { listRequests } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
 
-export function GET() {
+export function GET(): Response {
   return Response.json(listRequests(getDb()));
 }
