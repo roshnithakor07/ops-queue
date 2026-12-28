@@ -11,7 +11,7 @@ import { RequestList } from "./request-list";
 type Feedback = { kind: "success" | "error"; text: string };
 type AssignmentFilter = "all" | "assigned" | "unassigned";
 
-const select = "rounded border border-slate-300 bg-white px-3 py-2";
+const select = "ml-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5";
 
 const errorText = (error: unknown): string =>
   error instanceof Error ? error.message : "Something went wrong";
@@ -70,23 +70,42 @@ export function Queue() {
       (assignment === "all" || (request.assignedAgentId !== null) === (assignment === "assigned")),
   );
 
+  const assignedCount = requests.filter((request) => request.assignedAgentId !== null).length;
+  const stats = [
+    { label: "Total", value: requests.length, color: "text-slate-900" },
+    { label: "Assigned", value: assignedCount, color: "text-green-700" },
+    { label: "Unassigned", value: requests.length - assignedCount, color: "text-red-700" },
+  ];
+
   return (
-    <main className="mx-auto max-w-3xl space-y-4 p-4">
+    <main className="mx-auto max-w-6xl space-y-4 p-4 md:p-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold">Ops Queue</h1>
+        <div>
+          <h1 className="text-2xl font-bold">Ops Queue</h1>
+          <p className="text-sm text-slate-500">Triage requests and assign them by skill and capacity</p>
+        </div>
         <button
           onClick={handleRun}
           disabled={loading || running}
-          className="rounded bg-blue-700 px-4 py-2 text-white disabled:opacity-50"
+          className="rounded-lg bg-blue-700 px-5 py-2.5 font-medium text-white shadow-sm hover:bg-blue-800 disabled:opacity-50"
         >
           {running ? "Running..." : "Run assignment"}
         </button>
       </header>
 
+      <dl className="grid grid-cols-3 gap-3">
+        {stats.map((stat) => (
+          <div key={stat.label} className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+            <dt className="text-xs text-slate-500 sm:text-sm">{stat.label}</dt>
+            <dd className={`text-2xl font-bold ${stat.color}`}>{loading ? "-" : stat.value}</dd>
+          </div>
+        ))}
+      </dl>
+
       {feedback && (
         <p
           role="status"
-          className={`rounded p-3 ${
+          className={`rounded-lg p-3 text-sm ${
             feedback.kind === "success" ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"
           }`}
         >
@@ -95,7 +114,7 @@ export function Queue() {
       )}
 
       {summary && (
-        <section role="status" className="rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm">
+        <section role="status" className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm">
           <p className="font-medium">
             Newly assigned: {summary.assignedCount}. Still unassigned: {summary.unassigned.length}.
           </p>
@@ -109,33 +128,41 @@ export function Queue() {
         </section>
       )}
 
-      <RequestForm onCreate={handleCreate} />
+      <div className="grid items-start gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
+        <RequestForm onCreate={handleCreate} />
 
-      <div className="flex flex-wrap gap-3">
-        <label className="text-sm">
-          Priority{" "}
-          <select value={priority} onChange={(e) => setPriority(e.target.value)} className={select}>
-            <option value="all">All</option>
-            {Object.entries(PRIORITY_LABELS).map(([value, label]) => (
-              <option key={value} value={value}>{label}</option>
-            ))}
-          </select>
-        </label>
-        <label className="text-sm">
-          Assignment{" "}
-          <select
-            value={assignment}
-            onChange={(e) => setAssignment(e.target.value as AssignmentFilter)}
-            className={select}
-          >
-            <option value="all">All</option>
-            <option value="assigned">Assigned</option>
-            <option value="unassigned">Unassigned</option>
-          </select>
-        </label>
+        <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+          <div className="flex flex-wrap items-center gap-3 border-b border-slate-200 p-4">
+            <h2 className="mr-auto font-semibold">Requests ({visible.length})</h2>
+            <label className="text-sm">
+              Priority
+              <select value={priority} onChange={(e) => setPriority(e.target.value)} className={select}>
+                <option value="all">All</option>
+                {Object.entries(PRIORITY_LABELS).map(([value, label]) => (
+                  <option key={value} value={value}>{label}</option>
+                ))}
+              </select>
+            </label>
+            <label className="text-sm">
+              Assignment
+              <select
+                value={assignment}
+                onChange={(e) => setAssignment(e.target.value as AssignmentFilter)}
+                className={select}
+              >
+                <option value="all">All</option>
+                <option value="assigned">Assigned</option>
+                <option value="unassigned">Unassigned</option>
+              </select>
+            </label>
+          </div>
+          {loading ? (
+            <p className="p-8 text-center text-sm text-slate-500">Loading queue...</p>
+          ) : (
+            <RequestList requests={visible} agents={agents} />
+          )}
+        </section>
       </div>
-
-      {loading ? <p>Loading queue...</p> : <RequestList requests={visible} agents={agents} />}
     </main>
   );
 }
