@@ -1,36 +1,61 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Ops Queue
 
-## Getting Started
+A small request triage and assignment app built with Next.js, TypeScript and SQLite.
 
-First, run the development server:
+![Queue](docs/queue.png)
+
+## Setup
+
+Requires Node.js 22 or newer.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm ci
+npm run dev        # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The database is created and seeded from `data/seed.json` on first run, at `data/ops-queue.db`.
+To reset it, stop the server and run `rm -f data/*.db*`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Checks
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm test
+npx tsc --noEmit
+npm run lint
+npm run build
+```
 
-## Learn More
+## API
 
-To learn more about Next.js, take a look at the following resources:
+| Method | Route | Purpose |
+|---|---|---|
+| GET | `/api/agents` | List agents |
+| GET | `/api/requests` | List requests with assignment or unassigned reason |
+| POST | `/api/requests` | Create a request: `title`, `priority`, `skill`, `effortPoints` (201, or 400 on bad input) |
+| POST | `/api/assignments/run` | Run assignment; returns `assignedCount` and `unassigned` |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Design Notes
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+**Data model.** `agents` (skills stored as JSON) and `requests`. A request holds either an
+`assigned_agent_id`, an `unassigned_reason`, or neither (not run yet). Database constraints
+enforce valid values. Remaining capacity is calculated from assigned requests, not stored,
+so it cannot drift.
 
-## Deploy on Vercel
+**Algorithm.** `planAssignments` is a pure function. It subtracts existing assignments from
+capacity, sorts unassigned requests by priority, creation time and ID, then gives each one to
+the skilled agent with the most remaining capacity (ties go to the lowest ID). The run happens
+in one transaction and never updates an assigned request, so reruns are safe.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+**Assumptions.**
+- Assigned effort is never released, as there is no "completed" state.
+- Unassigned requests are re-evaluated on every run.
+- `assignedCount` counts only assignments made in that run.
+- Titles are trimmed, and unknown fields such as `id` are rejected.
+- IDs are compared as text.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+**With more time.** Show each agent's remaining capacity in the UI, to explain `no_capacity` at a glance.
+
+## Status
+
+Incomplete items: none.
+Time spent: 5h
