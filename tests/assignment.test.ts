@@ -59,13 +59,13 @@ describe("planAssignments", () => {
     const decisions = planAssignments(
       [agent("A1", 10)],
       [
-        request("R4", { priority: 2 }),
-        request("R3", { createdAt: "2026-11-10T10:00:00Z" }),
+        request("R0", { priority: 2 }),
+        request("R1", { createdAt: "2026-11-10T10:00:00Z" }),
+        request("R3"),
         request("R2"),
-        request("R1"),
       ],
     );
-    expect(decisions.map((d) => d.requestId)).toEqual(["R1", "R2", "R3", "R4"]);
+    expect(decisions.map((d) => d.requestId)).toEqual(["R2", "R3", "R1", "R0"]);
   });
 });
 

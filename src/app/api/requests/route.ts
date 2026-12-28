@@ -26,5 +26,10 @@ export async function POST(req: Request): Promise<Response> {
     );
   }
 
-  return Response.json(createRequest(getDb(), parsed.data), { status: 201 });
+  try {
+    return Response.json(createRequest(getDb(), parsed.data), { status: 201 });
+  } catch (error) {
+    console.error("Failed to create request", error);
+    return Response.json({ error: "Could not save the request. Please try again." }, { status: 500 });
+  }
 }

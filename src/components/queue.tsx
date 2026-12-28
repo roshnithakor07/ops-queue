@@ -8,18 +8,22 @@ import type { CreateRequestInput } from "@/lib/validation";
 import { RequestForm } from "./request-form";
 import { RequestList } from "./request-list";
 
-type Feedback = { kind: "success" | "error"; text: string };
+type Feedback = { kind: "success" | "warning" | "error"; text: string };
 type AssignmentFilter = "all" | "assigned" | "unassigned";
 
 const select = "ml-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5";
+const feedbackStyles: Record<Feedback["kind"], string> = {
+  success: "bg-green-100 text-green-800",
+  warning: "bg-amber-100 text-amber-800",
+  error: "bg-red-100 text-red-800",
+};
 
 const errorText = (error: unknown): string =>
   error instanceof Error ? error.message : "Something went wrong";
 
 export function Queue() {
-  const [requests, setRequests] = useState<QueueRequest[]>([]);
+  const [requests, setRequests] = useState<QueueRequest[] | null>();
   const [agents, setAgents] = useState<Agent[]>([]);
-  const [loading, setLoading] = useState(true);
   const [running, setRunning] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [summary, setSummary] = useState<RunSummary | null>(null);
@@ -32,22 +36,30 @@ export function Queue() {
         setRequests(loadedRequests);
         setAgents(loadedAgents);
       })
-      .catch((error: unknown) => setFeedback({ kind: "error", text: errorText(error) }))
-      .finally(() => setLoading(false));
+      .catch(() => setRequests(null));
   }, []);
 
   async function handleCreate(input: CreateRequestInput): Promise<boolean> {
     setFeedback(null);
     setSummary(null);
+    let created: QueueRequest;
     try {
-      const created = await addRequest(input);
-      setRequests(await fetchRequests());
-      setFeedback({ kind: "success", text: `Added ${created.id}` });
-      return true;
+      created = await addRequest(input);
     } catch (error) {
       setFeedback({ kind: "error", text: errorText(error) });
       return false;
     }
+
+    try {
+      setRequests(await fetchRequests());
+      setFeedback({ kind: "success", text: `Added ${created.id}` });
+    } catch {
+      setFeedback({
+        kind: "warning",
+        text: `Added ${created.id}, but the request list could not refresh. Reload the page to see it.`,
+      });
+    }
+    return true;
   }
 
   async function handleRun(): Promise<void> {
@@ -64,17 +76,18 @@ export function Queue() {
     }
   }
 
-  const visible = requests.filter(
+  const allRequests = requests ?? [];
+  const visible = allRequests.filter(
     (request) =>
       (priority === "all" || request.priority === Number(priority)) &&
       (assignment === "all" || (request.assignedAgentId !== null) === (assignment === "assigned")),
   );
 
-  const assignedCount = requests.filter((request) => request.assignedAgentId !== null).length;
+  const assignedCount = allRequests.filter((request) => request.assignedAgentId !== null).length;
   const stats = [
-    { label: "Total", value: requests.length, color: "text-slate-900" },
+    { label: "Total", value: allRequests.length, color: "text-slate-900" },
     { label: "Assigned", value: assignedCount, color: "text-green-700" },
-    { label: "Unassigned", value: requests.length - assignedCount, color: "text-red-700" },
+    { label: "Unassigned", value: allRequests.length - assignedCount, color: "text-red-700" },
   ];
 
   return (
@@ -86,7 +99,7 @@ export function Queue() {
         </div>
         <button
           onClick={handleRun}
-          disabled={loading || running}
+          disabled={requests === undefined || running}
           className="rounded-lg bg-blue-700 px-5 py-2.5 font-medium text-white shadow-sm hover:bg-blue-800 disabled:opacity-50"
         >
           {running ? "Running..." : "Run assignment"}
@@ -97,7 +110,7 @@ export function Queue() {
         {stats.map((stat) => (
           <div key={stat.label} className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
             <dt className="text-xs text-slate-500 sm:text-sm">{stat.label}</dt>
-            <dd className={`text-2xl font-bold ${stat.color}`}>{loading ? "-" : stat.value}</dd>
+            <dd className={`text-2xl font-bold ${stat.color}`}>{requests ? stat.value : "-"}</dd>
           </div>
         ))}
       </dl>
@@ -105,9 +118,7 @@ export function Queue() {
       {feedback && (
         <p
           role="status"
-          className={`rounded-lg p-3 text-sm ${
-            feedback.kind === "success" ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"
-          }`}
+          className={`rounded-lg p-3 text-sm ${feedbackStyles[feedback.kind]}`}
         >
           {feedback.text}
         </p>
@@ -133,7 +144,7 @@ export function Queue() {
 
         <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
           <div className="flex flex-wrap items-center gap-3 border-b border-slate-200 p-4">
-            <h2 className="mr-auto font-semibold">Requests ({visible.length})</h2>
+            <h2 className="mr-auto font-semibold">Requests{requests && ` (${visible.length})`}</h2>
             <label className="text-sm">
               Priority
               <select value={priority} onChange={(e) => setPriority(e.target.value)} className={select}>
@@ -156,11 +167,15 @@ export function Queue() {
               </select>
             </label>
           </div>
-          {loading ? (
+          {requests === undefined && (
             <p className="p-8 text-center text-sm text-slate-500">Loading queue...</p>
-          ) : (
-            <RequestList requests={visible} agents={agents} />
           )}
+          {requests === null && (
+            <p role="alert" className="p-8 text-center text-sm text-red-700">
+              Could not load the queue. Reload the page to try again.
+            </p>
+          )}
+          {requests && <RequestList requests={visible} agents={agents} />}
         </section>
       </div>
     </main>
